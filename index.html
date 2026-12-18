@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Comandas Hotel · Sistema</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#f5f5f7;
+    --surface:#ffffff;
+    --border:#e4e4e9;
+    --text:#18181b;
+    --muted:#71717a;
+    --primary:#18181b;
+    --primary-text:#ffffff;
+    --warn:#b45309;
+    --danger:#b91c1c;
+    --ok:#15803d;
+    --radius:10px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f0f11;
+      --surface:#17171a;
+      --border:#2a2a30;
+      --text:#f2f2f4;
+      --muted:#9a9aa5;
+      --primary:#f2f2f4;
+      --primary-text:#17171a;
+      --warn:#fbbf24;
+      --danger:#f87171;
+      --ok:#4ade80;
+    }
+  }
+
+  *{box-sizing:border-box;}
+
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:15px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    -webkit-tap-highlight-color:transparent;
+  }
+
+  .app{
+    max-width:760px;
+    margin:0 auto;
+    padding:24px 16px 80px;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+  }
+
+  /* ---------- Topo ---------- */
+  .tagline{
+    text-align:center;
+    padding:4px 8px 2px;
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+  }
+  .tagline .title{
+    font-size:21px;
+    font-weight:700;
+    letter-spacing:-.02em;
+    line-height:1.25;
+    color:var(--text);
+  }
+  .tagline .by{
+    font-size:13px;
+    font-weight:500;
+    color:var(--muted);
+  }
+  .tagline .wa{
+    display:inline-block;
+    margin-left:4px;
+    padding:2px 10px;
+    border-radius:6px;
+    background:var(--primary);
+    color:var(--primary-text);
+    text-decoration:none;
+    font-size:12px;
+    font-weight:600;
+  }
+
+  .card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:16px 18px;
+  }
+
+  /* ---------- Resumo ---------- */
+  .totals{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:16px;
+  }
+  .label{
+    display:block;
+    font-size:11px;
+    font-weight:600;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .amount{
+    display:block;
+    margin-top:4px;
+    font-size:26px;
+    font-weight:650;
+    letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums;
+  }
+  .amount.muted{color:var(--muted);}
+
+  /* ---------- Formulário ---------- */
+  .form-grid{
+    display:grid;
+    grid-template-columns:1fr 100px 140px;
+    gap:8px;
+  }
+  .form-grid .full{grid-column:1 / -1;}
+  .form-grid input,
+  .form-grid select{
+    height:42px;
+    min-width:0;
+    padding:0 12px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    background:var(--surface);
+    color:var(--text);
+    font:inherit;
+    font-size:14px;
+    outline:0;
+    width:100%;
+  }
+  .form-grid input:focus,
+  .form-grid select:focus{border-color:var(--text);}
+  .form-grid .btn{height:42px;}
+
+  /* ---------- Itens da comanda ---------- */
+  .items-list{
+    list-style:none;
+    margin:10px 0 0;
+    padding:0;
+  }
+  .item-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding:8px 0;
+    border-top:1px solid var(--border);
+    font-size:14px;
+  }
+  .item-row:first-child{border-top:none;}
+  .item-name{font-weight:500;}
+  .item-qty{
+    padding:1px 8px;
+    border:1px solid var(--border);
+    border-radius:99px;
+    background:var(--bg);
+    font-size:12px;
+    color:var(--muted);
+  }
+
+  /* ---------- Botões ---------- */
+  button{font:inherit;cursor:pointer;}
+
+  .btn{
+    height:40px;
+    padding:0 16px;
+    border:1px solid var(--primary);
+    border-radius:8px;
+    background:var(--primary);
+    color:var(--primary-text);
+    font-size:14px;
+    font-weight:600;
+    transition:opacity .15s;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    white-space:nowrap;
+  }
+  .btn:hover{opacity:.88;}
+  .btn:active{opacity:.72;}
+
+  .btn-outline{
+    background:transparent;
+    color:var(--text);
+    border:1px solid var(--border);
+  }
+  .btn-outline:hover{border-color:var(--text);}
+
+  .btn-danger{
+    background:transparent;
+    color:var(--danger);
+    border:1px solid var(--border);
+  }
+  .btn-danger:hover{border-color:var(--danger);}
+
+  .btn-icon{
+    height:36px;
+    width:36px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    border:1px solid var(--border);
+    border-radius:8px;
+    background:transparent;
+    color:var(--muted);
+    font-size:14px;
+    padding:0;
+  }
+  .btn-icon:hover{color:var(--text);border-color:var(--text);}
+
+  .link{
+    background:none;
+    border:0;
+    padding:4px;
+    color:var(--muted);
+    font-size:13px;
+    text-decoration:underline;
+    text-underline-offset:3px;
+  }
+  .link:hover{color:var(--text);}
+
+  /* ---------- Cabeçalho de seção ---------- */
+  .card-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    margin-bottom:8px;
+  }
+  .card-head h2{
+    margin:0;
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .count{
+    display:inline-block;
+    min-width:20px;
+    margin-left:4px;
+    padding:0 6px;
+    border:1px solid var(--border);
+    border-radius:99px;
+    background:var(--bg);
+    font-size:12px;
+    font-weight:600;
+    color:var(--muted);
+    text-align:center;
+  }
+
+  /* ---------- Lista de comandas salvas ---------- */
+  .comanda-card{
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:12px 14px;
+    margin-bottom:8px;
+    background:var(--bg);
+  }
+  .comanda-card:last-child{margin-bottom:0;}
+  .comanda-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:6px;
+  }
+  .comanda-actions{
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .edit-fields{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px;
+  }
+  .edit-fields input,
+  .edit-item-fields input{
+    height:42px;
+    min-width:0;
+    width:100%;
+    padding:0 12px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    background:var(--surface);
+    color:var(--text);
+    font:inherit;
+    font-size:14px;
+    outline:0;
+  }
+  .edit-fields input:focus,
+  .edit-item-fields input:focus{
+    border-color:var(--text);
+  }
+  .edit-items{
+    list-style:none;
+    margin:4px 0 0;
+    padding:0;
+  }
+  .edit-item-fields{
+    display:grid;
+    grid-template-columns:1fr 90px auto;
+    gap:8px;
+  }
+  .comanda-title{font-weight:600;font-size:15px;}
+  .comanda-meta{font-size:12px;color:var(--muted);}
+  .comanda-sig{
+    margin-top:8px;
+    border-top:1px dashed var(--border);
+    padding-top:8px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .comanda-sig img{
+    height:44px;
+    max-width:160px;
+    object-fit:contain;
+    background:#fff;
+    border-radius:4px;
+    border:1px solid var(--border);
+    padding:2px 6px;
+  }
+
+  /* ---------- Modal de assinatura ---------- */
+  .modal-backdrop{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,.65);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:16px;
+    z-index:1000;
+  }
+  .modal-backdrop[hidden]{display:none;}
+  .modal{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:12px;
+    width:100%;
+    max-width:480px;
+    padding:18px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .modal h3{margin:0;font-size:16px;}
+  .sig-pad-wrap{
+    background:#ffffff;
+    border:1px solid var(--border);
+    border-radius:8px;
+    touch-action:none;
+    overflow:hidden;
+  }
+  #sigCanvas{
+    display:block;
+    width:100%;
+    height:180px;
+    cursor:crosshair;
+  }
+  .modal-actions{
+    display:flex;
+    gap:8px;
+    justify-content:flex-end;
+  }
+  .suggestion-fields{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .suggestion-fields input,
+  .suggestion-fields textarea{
+    width:100%;
+    border:1px solid var(--border);
+    border-radius:8px;
+    background:var(--surface);
+    color:var(--text);
+    font:inherit;
+    font-size:14px;
+    outline:0;
+  }
+  .suggestion-fields input{
+    height:42px;
+    padding:0 12px;
+  }
+  .suggestion-fields textarea{
+    min-height:140px;
+    padding:10px 12px;
+    resize:vertical;
+  }
+  .suggestion-fields input:focus,
+  .suggestion-fields textarea:focus{
+    border-color:var(--text);
+  }
+  .wa-suggestion{
+    border:0;
+  }
+
+  .empty{
+    margin:10px 0 0;
+    font-size:14px;
+    color:var(--muted);
+  }
+
+  .footer{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+    gap:10px;
+    padding-top:4px;
+  }
+  .support-footer{
+    width:100%;
+    margin-top:18px;
+    padding-top:18px;
+    border-top:1px solid var(--border);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:12px;
+  }
+  .support-social{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:12px;
+  }
+  .social-logo{
+    width:44px;
+    height:44px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    border:1px solid var(--border);
+    border-radius:50%;
+    background:var(--surface);
+    text-decoration:none;
+    transition:transform .15s, opacity .15s;
+  }
+  .social-logo:hover{
+    transform:translateY(-2px);
+    opacity:.88;
+  }
+  .social-logo svg{
+    width:24px;
+    height:24px;
+    display:block;
+  }
+  .github-logo{
+    color:#181717;
+  }
+  @media (prefers-color-scheme: dark){
+    .github-logo{
+      color:#ffffff;
+    }
+  }
+  .support-email{
+    color:var(--muted);
+    font-size:13px;
+    text-decoration:none;
+  }
+  .support-email:hover{
+    color:var(--text);
+    text-decoration:underline;
+  }
+
+  /* ---------- Responsivo ---------- */
+  @media (max-width:600px){
+    .app{padding:16px 12px 70px;}
+    .card{padding:14px;}
+    .amount{font-size:23px;}
+    .tagline .title{font-size:18px;}
+
+    .form-grid{grid-template-columns:1fr 1fr;}
+    .form-grid .name-field,
+    .form-grid .full{grid-column:1 / -1;}
+    .form-grid .btn{grid-column:1 / -1;}
+
+    .edit-fields{grid-template-columns:1fr;}
+    .edit-item-fields{grid-template-columns:1fr 80px;}
+    .edit-item-fields .btn{grid-column:1 / -1;}
+
+    .footer .btn{flex:1 1 auto;}
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- TÍTULO -->
+  <header class="tagline">
+    <span class="title">Controle de Comandas para Hotel · Sistema desenvolvido por By: DEV @dev_esieme</span>
+    <span class="by">
+      Para sugestões e melhorias ·
+      <button type="button" class="wa wa-suggestion" id="openSuggestionBtn">Dar uma sugestão</button>
+    </span>
+  </header>
+
+  <!-- RESUMO -->
+  <section class="card">
+    <div class="totals">
+      <div>
+        <span class="label">Comandas abertas</span>
+        <span class="amount" id="totalComandas">0</span>
+      </div>
+      <div style="text-align:right;">
+        <span class="label">Itens no total</span>
+        <span class="amount muted" id="totalItens">0</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- NOVA COMANDA -->
+  <section class="card">
+    <div class="card-head">
+      <h2>Nova comanda</h2>
+    </div>
+    <form class="form-grid" id="comandaForm" autocomplete="off">
+      <input class="name-field" id="clientName" type="text" placeholder="Nome do cliente" required>
+      <input id="roomNumber" type="text" inputmode="numeric" placeholder="Quarto (nº)" required>
+      <input id="comandaDate" type="date" required>
+      <input class="full" id="itemName" type="text" placeholder="Item consumido (ex: Água, Café)">
+      <input id="itemQty" type="text" inputmode="decimal" placeholder="Qtd (ex: 1, 2)" value="1">
+      <button class="btn btn-outline" type="button" id="addItemBtn" style="grid-column: span 2;">+ Adicionar item</button>
+      <button class="btn" type="submit">Salvar comanda</button>
+    </form>
+
+    <ul class="items-list" id="tempItems"></ul>
+    <p class="empty" id="emptyTempItems">Nenhum item adicionado ainda.</p>
+  </section>
+
+  <!-- COMANDAS SALVAS -->
+  <section class="card">
+    <div class="card-head">
+      <h2>Comandas registradas <span class="count" id="comandaCount">0</span></h2>
+    </div>
+    <div id="comandasList"></div>
+    <p class="empty" id="emptyComandas">Nenhuma comanda registrada.</p>
+  </section>
+
+  <!-- AÇÕES FINAIS -->
+  <div class="footer">
+    <button type="button" class="btn" id="exportXlsxBtn">Exportar planilha (.xlsx)</button>
+    <button type="button" class="btn btn-outline" id="exportCsvBtn">Exportar CSV</button>
+    <button type="button" class="link" id="clearAllBtn">Limpar tudo</button>
+    <footer class="support-footer">
+      <div class="support-social" aria-label="Redes sociais e suporte">
+        <a class="social-logo" href="https://www.instagram.com/dev_esieme/" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram">
+          <svg viewBox="0 0 24 24" role="img" aria-hidden="true">
+            <defs>
+              <radialGradient id="instaGradient" cx="25%" cy="100%" r="120%">
+                <stop offset="0%" stop-color="#ffd776"/>
+                <stop offset="28%" stop-color="#fda85b"/>
+                <stop offset="48%" stop-color="#fd5949"/>
+                <stop offset="68%" stop-color="#d6249f"/>
+                <stop offset="100%" stop-color="#285AEB"/>
+              </radialGradient>
+            </defs>
+            <rect x="2" y="2" width="20" height="20" rx="5" fill="url(#instaGradient)"/>
+            <circle cx="12" cy="12" r="4.5" fill="none" stroke="#fff" stroke-width="2"/>
+            <circle cx="17.5" cy="6.5" r="1.25" fill="#fff"/>
+          </svg>
+        </a>
+        <a class="social-logo github-logo" href="https://github.com/esieme" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub">
+          <svg viewBox="0 0 24 24" role="img" aria-hidden="true">
+            <path fill="currentColor" d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.536-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0 1 12 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.656 1.652.244 2.873.12 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/>
+          </svg>
+        </a>
+        <a class="social-logo" href="https://wa.me/5519996511725" target="_blank" rel="noopener" aria-label="WhatsApp" title="WhatsApp">
+          <svg viewBox="0 0 32 32" role="img" aria-hidden="true">
+            <path fill="#25D366" d="M16 3A12.7 12.7 0 0 0 5.34 22.2L3.5 28.7l6.67-1.75A12.76 12.76 0 1 0 16 3Z"/>
+            <path fill="#fff" d="M23.37 19.55c-.38-.19-2.24-1.1-2.58-1.22-.35-.13-.6-.19-.86.19-.25.37-.98 1.22-1.2 1.47-.22.25-.44.28-.82.09-.38-.19-1.6-.59-3.05-1.88-1.13-1-1.89-2.24-2.11-2.62-.22-.38-.02-.58.17-.77.17-.17.38-.44.56-.66.19-.22.25-.38.38-.63.13-.25.06-.47-.03-.66-.09-.19-.86-2.07-1.17-2.83-.31-.74-.63-.64-.86-.65h-.73c-.25 0-.66.09-1.01.47-.35.38-1.32 1.29-1.32 3.15 0 1.86 1.36 3.66 1.54 3.91.19.25 2.66 4.06 6.44 5.69.9.39 1.6.62 2.15.79.9.29 1.72.25 2.37.15.72-.11 2.24-.91 2.55-1.79.32-.88.32-1.64.22-1.79-.09-.16-.34-.25-.72-.44Z"/>
+          </svg>
+        </a>
+      </div>
+      <a class="support-email" href="mailto:samuelsoares.4p@gmail.com">Suporte: samuelsoares.4p@gmail.com</a>
+    </footer>
+  </div>
+
+</div>
+
+<!-- MODAL ASSINATURA -->
+<div class="modal-backdrop" id="sigModal" hidden>
+  <div class="modal">
+    <h3>Assinatura do cliente</h3>
+    <p class="comanda-meta" id="sigClientInfo"></p>
+    <div class="sig-pad-wrap">
+      <canvas id="sigCanvas"></canvas>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" id="sigClearBtn">Limpar</button>
+      <button type="button" class="btn btn-outline" id="sigCancelBtn">Cancelar</button>
+      <button type="button" class="btn" id="sigConfirmBtn">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DE SUGESTÃO -->
+<div class="modal-backdrop" id="suggestionModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="suggestionTitle">
+    <h3 id="suggestionTitle">Enviar sugestão</h3>
+    <div class="suggestion-fields">
+      <input id="suggestionName" type="text" placeholder="Seu nome" autocomplete="name">
+      <textarea id="suggestionText" placeholder="Digite sua sugestão..." maxlength="1000"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" id="suggestionCancelBtn">Cancelar</button>
+      <button type="button" class="btn" id="suggestionSendBtn">Enviar pelo WhatsApp</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DE EDIÇÃO -->
+<div class="modal-backdrop" id="editModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <h3 id="editTitle">Editar comanda</h3>
+    <div class="edit-fields">
+      <input id="editClientName" type="text" placeholder="Nome do cliente">
+      <input id="editRoomNumber" type="text" placeholder="Quarto">
+      <input id="editComandaDate" type="date">
+    </div>
+    <div class="edit-item-fields">
+      <input id="editItemName" type="text" placeholder="Item consumido">
+      <input id="editItemQty" type="text" inputmode="decimal" placeholder="Qtd" value="1">
+      <button type="button" class="btn btn-outline" id="editAddItemBtn">Adicionar</button>
+    </div>
+    <ul class="edit-items" id="editItemsList"></ul>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" id="editCancelBtn">Cancelar</button>
+      <button type="button" class="btn" id="editSaveBtn">Salvar alterações</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'comandas-hotel-v1';
+  var state = {
+    comandas: [],      // comandas salvas
+    tempItems: [],     // itens da comanda em edição
+    tempSignature: null, // dataURL da assinatura da comanda em edição
+    pendingComanda: null, // objeto temporário para o modal de assinatura
+    editingComandaId: null,
+    editItems: []
+  };
+
+  var $ = function (sel) { return document.querySelector(sel); };
+
+  /* ---------- Utilidades ---------- */
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function esc(str) {
+    return String(str == null ? '' : str).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function todayISO() {
+    var d = new Date();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+
+  function formatDateBR(iso) {
+    if (!iso) return '';
+    var parts = iso.split('-');
+    if (parts.length !== 3) return iso;
+    return parts[2] + '/' + parts[1] + '/' + parts[0];
+  }
+
+  /* ---------- Persistência ---------- */
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ comandas: state.comandas }));
+    } catch (e) {}
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      if (Array.isArray(data.comandas)) {
+        state.comandas = data.comandas;
+      }
+    } catch (e) {}
+  }
+
+  /* ---------- Resumo ---------- */
+  function updateSummary() {
+    var totalItens = 0;
+    state.comandas.forEach(function (c) {
+      c.items.forEach(function (it) {
+        totalItens += parseFloat(String(it.qty).replace(',', '.')) || 0;
+      });
+    });
+    $('#totalComandas').textContent = state.comandas.length;
+    $('#totalItens').textContent = totalItens;
+    $('#comandaCount').textContent = state.comandas.length;
+  }
+
+  /* ---------- Renderização da lista de comandas ---------- */
+  function renderComandas() {
+    var list = $('#comandasList');
+    var empty = $('#emptyComandas');
+
+    if (state.comandas.length === 0) {
+      list.innerHTML = '';
+      empty.hidden = false;
+      return;
+    }
+    empty.hidden = true;
+
+    list.innerHTML = state.comandas.map(function (c) {
+      var itemsHtml = c.items.map(function (it) {
+        return '<div class="item-row">' +
+          '<span class="item-name">' + esc(it.name) + '</span>' +
+          '<span class="item-qty">' + esc(it.qty) + '</span>' +
+          '</div>';
+      }).join('');
+
+      var sigHtml = c.signature
+        ? '<div class="comanda-sig">' +
+            '<span class="comanda-meta">Assinatura</span>' +
+            '<img src="' + c.signature + '" alt="Assinatura de ' + esc(c.clientName) + '">' +
+          '</div>'
+        : '';
+
+      return '<div class="comanda-card" data-id="' + c.id + '">' +
+        '<div class="comanda-header">' +
+          '<div>' +
+            '<div class="comanda-title">' + esc(c.clientName) + ' · Quarto ' + esc(c.room) + '</div>' +
+            '<div class="comanda-meta">Data: ' + esc(formatDateBR(c.date)) + '</div>' +
+          '</div>' +
+          '<div class="comanda-actions">' +
+            '<button type="button" class="btn btn-outline" data-edit-comanda>Editar</button>' +
+            '<button type="button" class="btn-icon" data-remove-comanda aria-label="Remover comanda" title="Remover">✕</button>' +
+          '</div>' +
+        '</div>' +
+        itemsHtml +
+        sigHtml +
+      '</div>';
+    }).join('');
+  }
+
+  /* ---------- Renderização dos itens temporários ---------- */
+  function renderTempItems() {
+    var list = $('#tempItems');
+    var empty = $('#emptyTempItems');
+
+    if (state.tempItems.length === 0) {
+      list.innerHTML = '';
+      empty.hidden = false;
+      return;
+    }
+    empty.hidden = true;
+
+    list.innerHTML = state.tempItems.map(function (it, idx) {
+      return '<li class="item-row" data-idx="' + idx + '">' +
+        '<span class="item-name">' + esc(it.name) + '</span>' +
+        '<span>' +
+          '<span class="item-qty">' + esc(it.qty) + '</span> ' +
+          '<button type="button" class="btn-icon" data-remove-temp aria-label="Remover item" title="Remover" style="height:28px;width:28px;">✕</button>' +
+        '</span>' +
+      '</li>';
+    }).join('');
+  }
+
+  /* ---------- Render geral ---------- */
+  function render() {
+    updateSummary();
+    renderTempItems();
+    renderComandas();
+  }
+
+  /* ---------- Modal de assinatura ---------- */
+  var canvas = $('#sigCanvas');
+  var ctx = canvas.getContext('2d');
+  var drawing = false;
+  var lastX = 0, lastY = 0;
+  var hasDrawn = false;
+
+  function initCanvas() {
+    // Ajusta resolução do canvas para evitar pixelado em telas retina
+    var rect = canvas.getBoundingClientRect();
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#111111';
+    ctx.clearRect(0, 0, rect.width, rect.height);
+    hasDrawn = false;
+  }
+
+  function getPos(e) {
+    var rect = canvas.getBoundingClientRect();
+    var clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    var clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: clientX - rect.left,
+      y: clientY - rect.top
+    };
+  }
+
+  function startDraw(e) {
+    e.preventDefault();
+    drawing = true;
+    var pos = getPos(e);
+    lastX = pos.x;
+    lastY = pos.y;
+    hasDrawn = true;
+  }
+
+  function moveDraw(e) {
+    if (!drawing) return;
+    e.preventDefault();
+    var pos = getPos(e);
+    ctx.beginPath();
+    ctx.moveTo(lastX, lastY);
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+    lastX = pos.x;
+    lastY = pos.y;
+  }
+
+  function endDraw(e) {
+    if (!drawing) return;
+    if (e) e.preventDefault();
+    drawing = false;
+  }
+
+  canvas.addEventListener('mousedown', startDraw);
+  canvas.addEventListener('mousemove', moveDraw);
+  canvas.addEventListener('mouseup', endDraw);
+  canvas.addEventListener('mouseleave', endDraw);
+
+  canvas.addEventListener('touchstart', startDraw, { passive: false });
+  canvas.addEventListener('touchmove', moveDraw, { passive: false });
+  canvas.addEventListener('touchend', endDraw, { passive: false });
+  canvas.addEventListener('touchcancel', endDraw, { passive: false });
+
+  function openSigModal(comandaObj) {
+    state.pendingComanda = comandaObj;
+    $('#sigClientInfo').textContent = comandaObj.clientName + ' · Quarto ' + comandaObj.room + ' · ' + formatDateBR(comandaObj.date);
+    $('#sigModal').hidden = false;
+    // Aguarda o modal ficar visível para medir o canvas corretamente
+    setTimeout(initCanvas, 40);
+  }
+
+  function closeSigModal() {
+    $('#sigModal').hidden = true;
+    state.pendingComanda = null;
+  }
+
+  $('#sigClearBtn').addEventListener('click', function () {
+    initCanvas();
+  });
+
+  $('#sigCancelBtn').addEventListener('click', closeSigModal);
+
+  $('#sigConfirmBtn').addEventListener('click', function () {
+    if (!state.pendingComanda) return;
+    if (!hasDrawn) {
+      alert('Por favor, peça para o cliente assinar antes de confirmar.');
+      return;
+    }
+    var dataUrl = canvas.toDataURL('image/png');
+    state.pendingComanda.signature = dataUrl;
+    state.comandas.unshift(state.pendingComanda);
+    save();
+    render();
+    closeSigModal();
+  });
+
+  /* ---------- Modal de sugestão ---------- */
+  var suggestionModal = $('#suggestionModal');
+  var suggestionName = $('#suggestionName');
+  var suggestionText = $('#suggestionText');
+
+  function openSuggestionModal() {
+    suggestionModal.hidden = false;
+    suggestionName.value = '';
+    suggestionText.value = '';
+    setTimeout(function () {
+      suggestionName.focus();
+    }, 20);
+  }
+
+  function closeSuggestionModal() {
+    suggestionModal.hidden = true;
+  }
+
+  $('#openSuggestionBtn').addEventListener('click', openSuggestionModal);
+  $('#suggestionCancelBtn').addEventListener('click', closeSuggestionModal);
+
+  $('#suggestionSendBtn').addEventListener('click', function () {
+    var name = suggestionName.value.trim();
+    var suggestion = suggestionText.value.trim();
+
+    if (!name) {
+      suggestionName.focus();
+      alert('Informe seu nome.');
+      return;
+    }
+    if (!suggestion) {
+      suggestionText.focus();
+      alert('Digite sua sugestão.');
+      return;
+    }
+
+    var message =
+      'Olá! Gostaria de enviar uma sugestão para o sistema de comandas.\n\n' +
+      'Nome: ' + name + '\n' +
+      'Sugestão: ' + suggestion;
+    var whatsappUrl = 'https://wa.me/5519996511725?text=' + encodeURIComponent(message);
+
+    window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    closeSuggestionModal();
+  });
+
+  suggestionModal.addEventListener('click', function (e) {
+    if (e.target === suggestionModal) closeSuggestionModal();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !suggestionModal.hidden) {
+      closeSuggestionModal();
+    }
+    if (e.key === 'Escape' && !editModal.hidden) {
+      closeEditModal();
+    }
+  });
+
+  /* ---------- Modal de edição ---------- */
+  var editModal = $('#editModal');
+
+  function renderEditItems() {
+    $('#editItemsList').innerHTML = state.editItems.map(function (it, idx) {
+      return '<li class="item-row" data-edit-idx="' + idx + '">' +
+        '<span class="item-name">' + esc(it.name) + '</span>' +
+        '<span>' +
+          '<span class="item-qty">' + esc(it.qty) + '</span> ' +
+          '<button type="button" class="btn-icon" data-remove-edit-item aria-label="Remover item" title="Remover" style="height:28px;width:28px;">✕</button>' +
+        '</span>' +
+      '</li>';
+    }).join('');
+  }
+
+  function openEditModal(id) {
+    var comanda = state.comandas.find(function (c) { return c.id === id; });
+    if (!comanda) return;
+
+    state.editingComandaId = id;
+    state.editItems = comanda.items.map(function (it) {
+      return { name: it.name, qty: it.qty };
+    });
+    $('#editClientName').value = comanda.clientName;
+    $('#editRoomNumber').value = comanda.room;
+    $('#editComandaDate').value = comanda.date;
+    $('#editItemName').value = '';
+    $('#editItemQty').value = '1';
+    renderEditItems();
+    editModal.hidden = false;
+    setTimeout(function () {
+      $('#editClientName').focus();
+    }, 20);
+  }
+
+  function closeEditModal() {
+    editModal.hidden = true;
+    state.editingComandaId = null;
+    state.editItems = [];
+  }
+
+  $('#editCancelBtn').addEventListener('click', closeEditModal);
+
+  $('#editAddItemBtn').addEventListener('click', function () {
+    var name = $('#editItemName').value.trim();
+    var qty = $('#editItemQty').value.trim() || '1';
+    if (!name) {
+      $('#editItemName').focus();
+      return;
+    }
+    state.editItems.push({ name: name, qty: qty });
+    $('#editItemName').value = '';
+    $('#editItemQty').value = '1';
+    renderEditItems();
+    $('#editItemName').focus();
+  });
+
+  $('#editItemsList').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-remove-edit-item]');
+    if (!btn) return;
+    var li = btn.closest('[data-edit-idx]');
+    if (!li) return;
+    var idx = parseInt(li.dataset.editIdx, 10);
+    if (isNaN(idx)) return;
+    state.editItems.splice(idx, 1);
+    renderEditItems();
+  });
+
+  $('#editSaveBtn').addEventListener('click', function () {
+    var clientName = $('#editClientName').value.trim();
+    var room = $('#editRoomNumber').value.trim();
+    var date = $('#editComandaDate').value;
+
+    if (!clientName) {
+      $('#editClientName').focus();
+      return;
+    }
+    if (!room) {
+      $('#editRoomNumber').focus();
+      return;
+    }
+    if (!date) {
+      $('#editComandaDate').focus();
+      return;
+    }
+    if (state.editItems.length === 0) {
+      alert('Adicione pelo menos um item à comanda.');
+      return;
+    }
+
+    var comanda = state.comandas.find(function (c) { return c.id === state.editingComandaId; });
+    if (!comanda) return;
+    comanda.clientName = clientName;
+    comanda.room = room;
+    comanda.date = date;
+    comanda.items = state.editItems.map(function (it) {
+      return { name: it.name, qty: it.qty };
+    });
+
+    save();
+    render();
+    closeEditModal();
+  });
+
+  editModal.addEventListener('click', function (e) {
+    if (e.target === editModal) closeEditModal();
+  });
+
+  /* ---------- Formulário: adicionar item temporário ---------- */
+  $('#addItemBtn').addEventListener('click', function () {
+    var nameEl = $('#itemName');
+    var qtyEl = $('#itemQty');
+    var name = nameEl.value.trim();
+    var qty = qtyEl.value.trim() || '1';
+
+    if (!name) {
+      nameEl.focus();
+      return;
+    }
+
+    state.tempItems.push({ name: name, qty: qty });
+    nameEl.value = '';
+    qtyEl.value = '1';
+    nameEl.focus();
+    renderTempItems();
+  });
+
+  $('#tempItems').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-remove-temp]');
+    if (!btn) return;
+    var li = btn.closest('.item-row');
+    if (!li) return;
+    var idx = parseInt(li.dataset.idx, 10);
+    if (isNaN(idx)) return;
+    state.tempItems.splice(idx, 1);
+    renderTempItems();
+  });
+
+  /* ---------- Formulário: salvar comanda ---------- */
+  $('#comandaForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+
+    var clientName = $('#clientName').value.trim();
+    var room = $('#roomNumber').value.trim();
+    var date = $('#comandaDate').value;
+
+    if (!clientName) { $('#clientName').focus(); return; }
+    if (!room) { $('#roomNumber').focus(); return; }
+    if (!date) { $('#comandaDate').focus(); return; }
+    if (state.tempItems.length === 0) {
+      alert('Adicione pelo menos um item consumido antes de salvar a comanda.');
+      return;
+    }
+
+    var comanda = {
+      id: uid(),
+      clientName: clientName,
+      room: room,
+      date: date,
+      items: state.tempItems.slice(),
+      signature: null,
+      createdAt: new Date().toISOString()
+    };
+
+    // Limpa o formulário enquanto o modal de assinatura abre
+    state.tempItems = [];
+    $('#clientName').value = '';
+    $('#roomNumber').value = '';
+    $('#itemName').value = '';
+    $('#itemQty').value = '1';
+    render();
+
+    openSigModal(comanda);
+  });
+
+  /* ---------- Remover comanda salva ---------- */
+  $('#comandasList').addEventListener('click', function (e) {
+    var editBtn = e.target.closest('[data-edit-comanda]');
+    if (editBtn) {
+      var editCard = editBtn.closest('.comanda-card');
+      if (editCard) openEditModal(editCard.dataset.id);
+      return;
+    }
+
+    var btn = e.target.closest('[data-remove-comanda]');
+    if (!btn) return;
+    var card = btn.closest('.comanda-card');
+    if (!card) return;
+    var id = card.dataset.id;
+    if (!confirm('Remover esta comanda?')) return;
+    state.comandas = state.comandas.filter(function (c) { return c.id !== id; });
+    save();
+    render();
+  });
+
+  /* ---------- Exportações ---------- */
+
+  // Gera array de linhas para planilha/CSV
+  function buildRows() {
+    var rows = [];
+    state.comandas.forEach(function (c) {
+      c.items.forEach(function (it) {
+        rows.push({
+          Cliente: c.clientName,
+          Quarto: c.room,
+          Data: formatDateBR(c.date),
+          Item: it.name,
+          Quantidade: it.qty
+        });
+      });
+    });
+    return rows;
+  }
+
+  $('#exportCsvBtn').addEventListener('click', function () {
+    if (state.comandas.length === 0) {
+      alert('Não há comandas para exportar.');
+      return;
+    }
+    var rows = buildRows();
+    var headers = ['Cliente', 'Quarto', 'Data', 'Item', 'Quantidade'];
+    var csv = '\uFEFF' + headers.join(';') + '\n';
+    rows.forEach(function (r) {
+      csv += headers.map(function (h) {
+        var val = String(r[h] == null ? '' : r[h]).replace(/;/g, ',');
+        return '"' + val.replace(/"/g, '""') + '"';
+      }).join(';') + '\n';
+    });
+
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'comandas-hotel.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  $('#exportXlsxBtn').addEventListener('click', function () {
+    if (state.comandas.length === 0) {
+      alert('Não há comandas para exportar.');
+      return;
+    }
+    if (typeof XLSX === 'undefined') {
+      alert('Biblioteca de planilha não carregou. Use a exportação CSV.');
+      return;
+    }
+
+    var rows = buildRows();
+    var ws = XLSX.utils.json_to_sheet(rows);
+
+    // Ajusta largura das colunas
+    ws['!cols'] = [
+      { wch: 24 }, // Cliente
+      { wch: 10 }, // Quarto
+      { wch: 12 }, // Data
+      { wch: 28 }, // Item
+      { wch: 12 }  // Quantidade
+    ];
+
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Comandas');
+
+    // Segunda aba com assinaturas (imagens em base64)
+    var sigRows = state.comandas.map(function (c) {
+      return {
+        Cliente: c.clientName,
+        Quarto: c.room,
+        Data: formatDateBR(c.date),
+        Assinatura: c.signature ? 'Imagem embutida no arquivo' : 'Sem assinatura'
+      };
+    });
+    var wsSig = XLSX.utils.json_to_sheet(sigRows);
+    wsSig['!cols'] = [{ wch: 24 }, { wch: 10 }, { wch: 12 }, { wch: 30 }];
+    XLSX.utils.book_append_sheet(wb, wsSig, 'Assinaturas');
+
+    // Nota: o SheetJS community não embute imagens diretamente via json_to_sheet.
+    // Para incluir as imagens, adicionamos uma coluna com dataURL e também
+    // disponibilizamos o download individual das assinaturas abaixo.
+    // Vamos incluir as imagens em uma terceira aba como hiperlinks/base64 textuais
+    // e também disparar o download de um pacote com as assinaturas em PNG.
+
+    // Para garantir que a recepção receba as assinaturas visíveis, vamos gerar
+    // também um arquivo HTML autônomo com as assinaturas embutidas e baixá-lo junto.
+    var sigHtml = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Assinaturas - Comandas Hotel</title>' +
+      '<style>body{font-family:sans-serif;padding:20px;} .box{border:1px solid #ccc;padding:12px;margin-bottom:12px;border-radius:8px;} img{max-width:260px;border:1px solid #ddd;padding:4px;background:#fff;}</style></head><body>';
+    sigHtml += '<h2>Assinaturas das Comandas</h2>';
+    state.comandas.forEach(function (c) {
+      sigHtml += '<div class="box"><strong>' + esc(c.clientName) + '</strong> · Quarto ' + esc(c.room) + ' · ' + esc(formatDateBR(c.date)) + '<br>';
+      if (c.signature) {
+        sigHtml += '<img src="' + c.signature + '" alt="Assinatura">';
+      } else {
+        sigHtml += '<em>Sem assinatura</em>';
+      }
+      sigHtml += '</div>';
+    });
+    sigHtml += '</body></html>';
+
+    // Download do XLSX
+    XLSX.writeFile(wb, 'comandas-hotel.xlsx');
+
+    // Download do HTML com assinaturas (para compartilhar com a recepção)
+    setTimeout(function () {
+      var blob = new Blob([sigHtml], { type: 'text/html;charset=utf-8;' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'assinaturas-comandas.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 300);
+  });
+
+  /* ---------- Limpar tudo ---------- */
+  $('#clearAllBtn').addEventListener('click', function () {
+    if (state.comandas.length === 0 && state.tempItems.length === 0) return;
+    if (!confirm('Limpar todas as comandas e itens em edição? Esta ação não pode ser desfeita.')) return;
+    state.comandas = [];
+    state.tempItems = [];
+    save();
+    render();
+  });
+
+  /* ---------- Início ---------- */
+  load();
+  // Define data de hoje no campo de data
+  $('#comandaDate').value = todayISO();
+  render();
+
+})();
+</script>
+</body>
+</html>

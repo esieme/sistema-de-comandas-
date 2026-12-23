@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Comandas Hotel · Sistema</title>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
   :root{
     --bg:#f5f5f7;
@@ -200,13 +200,6 @@
     border:1px solid var(--border);
   }
   .btn-outline:hover{border-color:var(--text);}
-
-  .btn-danger{
-    background:transparent;
-    color:var(--danger);
-    border:1px solid var(--border);
-  }
-  .btn-danger:hover{border-color:var(--danger);}
 
   .btn-icon{
     height:36px;
@@ -462,14 +455,8 @@
     height:24px;
     display:block;
   }
-  .github-logo{
-    color:#181717;
-  }
-  @media (prefers-color-scheme: dark){
-    .github-logo{
-      color:#ffffff;
-    }
-  }
+  .github-logo{color:#181717;}
+  @media (prefers-color-scheme: dark){.github-logo{color:#ffffff;}}
   .support-email{
     color:var(--muted);
     font-size:13px;
@@ -504,7 +491,6 @@
 
 <div class="app">
 
-  <!-- TÍTULO -->
   <header class="tagline">
     <span class="title">Controle de Comandas para Hotel · Sistema desenvolvido por By: DEV @dev_esieme</span>
     <span class="by">
@@ -513,7 +499,6 @@
     </span>
   </header>
 
-  <!-- RESUMO -->
   <section class="card">
     <div class="totals">
       <div>
@@ -527,7 +512,6 @@
     </div>
   </section>
 
-  <!-- NOVA COMANDA -->
   <section class="card">
     <div class="card-head">
       <h2>Nova comanda</h2>
@@ -546,7 +530,6 @@
     <p class="empty" id="emptyTempItems">Nenhum item adicionado ainda.</p>
   </section>
 
-  <!-- COMANDAS SALVAS -->
   <section class="card">
     <div class="card-head">
       <h2>Comandas registradas <span class="count" id="comandaCount">0</span></h2>
@@ -555,7 +538,6 @@
     <p class="empty" id="emptyComandas">Nenhuma comanda registrada.</p>
   </section>
 
-  <!-- AÇÕES FINAIS -->
   <div class="footer">
     <button type="button" class="btn" id="exportXlsxBtn">Exportar planilha (.xlsx)</button>
     <button type="button" class="btn btn-outline" id="exportCsvBtn">Exportar CSV</button>
@@ -655,17 +637,15 @@
 
   var KEY = 'comandas-hotel-v1';
   var state = {
-    comandas: [],      // comandas salvas
-    tempItems: [],     // itens da comanda em edição
-    tempSignature: null, // dataURL da assinatura da comanda em edição
-    pendingComanda: null, // objeto temporário para o modal de assinatura
+    comandas: [],
+    tempItems: [],
+    pendingComanda: null,
     editingComandaId: null,
     editItems: []
   };
 
   var $ = function (sel) { return document.querySelector(sel); };
 
-  /* ---------- Utilidades ---------- */
   function uid() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   }
@@ -673,6 +653,12 @@
   function esc(str) {
     return String(str == null ? '' : str).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function escXml(str) {
+    return String(str == null ? '' : str).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c];
     });
   }
 
@@ -694,10 +680,14 @@
     return parseFloat(String(qty).replace(',', '.')) || 0;
   }
 
+  function formatQty(n) {
+    if (Number.isInteger(n)) return String(n);
+    return String(parseFloat(n.toFixed(2))).replace('.', ',');
+  }
+
   /* ---------- Agrupamento por quarto ---------- */
-  // Agrupa as comandas por quarto, somando quantidades de itens iguais
   function groupByRoom() {
-    var map = {}; // room -> { room, clientName, date, items: { name -> {name, qty} }, signatures: [] }
+    var map = {};
     state.comandas.forEach(function (c) {
       var key = String(c.room).trim();
       if (!map[key]) {
@@ -709,10 +699,12 @@
           signatures: []
         };
       }
-      // Se o cliente mudou no mesmo quarto, mantém o primeiro nome (ou poderia concatenar)
-      // Aqui mantemos o primeiro nome registrado para o quarto
       if (c.signature) {
-        map[key].signatures.push({ clientName: c.clientName, date: c.date, signature: c.signature });
+        map[key].signatures.push({
+          clientName: c.clientName,
+          date: c.date,
+          signature: c.signature
+        });
       }
       c.items.forEach(function (it) {
         var itemName = String(it.name).trim();
@@ -724,7 +716,6 @@
       });
     });
 
-    // Converte para array ordenado por quarto
     var groups = Object.keys(map).map(function (k) {
       var g = map[k];
       var itemsArr = Object.keys(g.items).map(function (ik) {
@@ -747,13 +738,6 @@
     return groups;
   }
 
-  function formatQty(n) {
-    // Remove casas decimais desnecessárias
-    if (Number.isInteger(n)) return String(n);
-    return String(parseFloat(n.toFixed(2))).replace('.', ',');
-  }
-
-  /* ---------- Persistência ---------- */
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify({ comandas: state.comandas }));
@@ -771,7 +755,6 @@
     } catch (e) {}
   }
 
-  /* ---------- Resumo ---------- */
   function updateSummary() {
     var totalItens = 0;
     state.comandas.forEach(function (c) {
@@ -784,7 +767,6 @@
     $('#comandaCount').textContent = state.comandas.length;
   }
 
-  /* ---------- Renderização da lista de comandas ---------- */
   function renderComandas() {
     var list = $('#comandasList');
     var empty = $('#emptyComandas');
@@ -828,7 +810,6 @@
     }).join('');
   }
 
-  /* ---------- Renderização dos itens temporários ---------- */
   function renderTempItems() {
     var list = $('#tempItems');
     var empty = $('#emptyTempItems');
@@ -851,7 +832,6 @@
     }).join('');
   }
 
-  /* ---------- Render geral ---------- */
   function render() {
     updateSummary();
     renderTempItems();
@@ -883,10 +863,7 @@
     var rect = canvas.getBoundingClientRect();
     var clientX = e.touches ? e.touches[0].clientX : e.clientX;
     var clientY = e.touches ? e.touches[0].clientY : e.clientY;
-    return {
-      x: clientX - rect.left,
-      y: clientY - rect.top
-    };
+    return { x: clientX - rect.left, y: clientY - rect.top };
   }
 
   function startDraw(e) {
@@ -920,7 +897,6 @@
   canvas.addEventListener('mousemove', moveDraw);
   canvas.addEventListener('mouseup', endDraw);
   canvas.addEventListener('mouseleave', endDraw);
-
   canvas.addEventListener('touchstart', startDraw, { passive: false });
   canvas.addEventListener('touchmove', moveDraw, { passive: false });
   canvas.addEventListener('touchend', endDraw, { passive: false });
@@ -938,10 +914,7 @@
     state.pendingComanda = null;
   }
 
-  $('#sigClearBtn').addEventListener('click', function () {
-    initCanvas();
-  });
-
+  $('#sigClearBtn').addEventListener('click', function () { initCanvas(); });
   $('#sigCancelBtn').addEventListener('click', closeSigModal);
 
   $('#sigConfirmBtn').addEventListener('click', function () {
@@ -967,14 +940,9 @@
     suggestionModal.hidden = false;
     suggestionName.value = '';
     suggestionText.value = '';
-    setTimeout(function () {
-      suggestionName.focus();
-    }, 20);
+    setTimeout(function () { suggestionName.focus(); }, 20);
   }
-
-  function closeSuggestionModal() {
-    suggestionModal.hidden = true;
-  }
+  function closeSuggestionModal() { suggestionModal.hidden = true; }
 
   $('#openSuggestionBtn').addEventListener('click', openSuggestionModal);
   $('#suggestionCancelBtn').addEventListener('click', closeSuggestionModal);
@@ -982,25 +950,11 @@
   $('#suggestionSendBtn').addEventListener('click', function () {
     var name = suggestionName.value.trim();
     var suggestion = suggestionText.value.trim();
+    if (!name) { suggestionName.focus(); alert('Informe seu nome.'); return; }
+    if (!suggestion) { suggestionText.focus(); alert('Digite sua sugestão.'); return; }
 
-    if (!name) {
-      suggestionName.focus();
-      alert('Informe seu nome.');
-      return;
-    }
-    if (!suggestion) {
-      suggestionText.focus();
-      alert('Digite sua sugestão.');
-      return;
-    }
-
-    var message =
-      'Olá! Gostaria de enviar uma sugestão para o sistema de comandas.\n\n' +
-      'Nome: ' + name + '\n' +
-      'Sugestão: ' + suggestion;
-    var whatsappUrl = 'https://wa.me/5519996511725?text=' + encodeURIComponent(message);
-
-    window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    var message = 'Olá! Gostaria de enviar uma sugestão para o sistema de comandas.\n\nNome: ' + name + '\nSugestão: ' + suggestion;
+    window.open('https://wa.me/5519996511725?text=' + encodeURIComponent(message), '_blank', 'noopener,noreferrer');
     closeSuggestionModal();
   });
 
@@ -1009,12 +963,8 @@
   });
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !suggestionModal.hidden) {
-      closeSuggestionModal();
-    }
-    if (e.key === 'Escape' && !editModal.hidden) {
-      closeEditModal();
-    }
+    if (e.key === 'Escape' && !suggestionModal.hidden) closeSuggestionModal();
+    if (e.key === 'Escape' && !editModal.hidden) closeEditModal();
   });
 
   /* ---------- Modal de edição ---------- */
@@ -1037,9 +987,7 @@
     if (!comanda) return;
 
     state.editingComandaId = id;
-    state.editItems = comanda.items.map(function (it) {
-      return { name: it.name, qty: it.qty };
-    });
+    state.editItems = comanda.items.map(function (it) { return { name: it.name, qty: it.qty }; });
     $('#editClientName').value = comanda.clientName;
     $('#editRoomNumber').value = comanda.room;
     $('#editComandaDate').value = comanda.date;
@@ -1047,9 +995,7 @@
     $('#editItemQty').value = '1';
     renderEditItems();
     editModal.hidden = false;
-    setTimeout(function () {
-      $('#editClientName').focus();
-    }, 20);
+    setTimeout(function () { $('#editClientName').focus(); }, 20);
   }
 
   function closeEditModal() {
@@ -1063,10 +1009,7 @@
   $('#editAddItemBtn').addEventListener('click', function () {
     var name = $('#editItemName').value.trim();
     var qty = $('#editItemQty').value.trim() || '1';
-    if (!name) {
-      $('#editItemName').focus();
-      return;
-    }
+    if (!name) { $('#editItemName').focus(); return; }
     state.editItems.push({ name: name, qty: qty });
     $('#editItemName').value = '';
     $('#editItemQty').value = '1';
@@ -1090,31 +1033,17 @@
     var room = $('#editRoomNumber').value.trim();
     var date = $('#editComandaDate').value;
 
-    if (!clientName) {
-      $('#editClientName').focus();
-      return;
-    }
-    if (!room) {
-      $('#editRoomNumber').focus();
-      return;
-    }
-    if (!date) {
-      $('#editComandaDate').focus();
-      return;
-    }
-    if (state.editItems.length === 0) {
-      alert('Adicione pelo menos um item à comanda.');
-      return;
-    }
+    if (!clientName) { $('#editClientName').focus(); return; }
+    if (!room) { $('#editRoomNumber').focus(); return; }
+    if (!date) { $('#editComandaDate').focus(); return; }
+    if (state.editItems.length === 0) { alert('Adicione pelo menos um item à comanda.'); return; }
 
     var comanda = state.comandas.find(function (c) { return c.id === state.editingComandaId; });
     if (!comanda) return;
     comanda.clientName = clientName;
     comanda.room = room;
     comanda.date = date;
-    comanda.items = state.editItems.map(function (it) {
-      return { name: it.name, qty: it.qty };
-    });
+    comanda.items = state.editItems.map(function (it) { return { name: it.name, qty: it.qty }; });
 
     save();
     render();
@@ -1125,18 +1054,13 @@
     if (e.target === editModal) closeEditModal();
   });
 
-  /* ---------- Formulário: adicionar item temporário ---------- */
+  /* ---------- Formulário nova comanda ---------- */
   $('#addItemBtn').addEventListener('click', function () {
     var nameEl = $('#itemName');
     var qtyEl = $('#itemQty');
     var name = nameEl.value.trim();
     var qty = qtyEl.value.trim() || '1';
-
-    if (!name) {
-      nameEl.focus();
-      return;
-    }
-
+    if (!name) { nameEl.focus(); return; }
     state.tempItems.push({ name: name, qty: qty });
     nameEl.value = '';
     qtyEl.value = '1';
@@ -1155,7 +1079,6 @@
     renderTempItems();
   });
 
-  /* ---------- Formulário: salvar comanda ---------- */
   $('#comandaForm').addEventListener('submit', function (e) {
     e.preventDefault();
 
@@ -1191,7 +1114,7 @@
     openSigModal(comanda);
   });
 
-  /* ---------- Remover comanda salva ---------- */
+  /* ---------- Remover comanda ---------- */
   $('#comandasList').addEventListener('click', function (e) {
     var editBtn = e.target.closest('[data-edit-comanda]');
     if (editBtn) {
@@ -1199,7 +1122,6 @@
       if (editCard) openEditModal(editCard.dataset.id);
       return;
     }
-
     var btn = e.target.closest('[data-remove-comanda]');
     if (!btn) return;
     var card = btn.closest('.comanda-card');
@@ -1211,19 +1133,286 @@
     render();
   });
 
-  /* ---------- Exportações ---------- */
+  /* =========================================================
+     EXPORTAÇÃO XLSX COM IMAGENS DE ASSINATURA EMBUTIDAS
+     ========================================================= */
+  function dataUrlToUint8(dataUrl) {
+    var base64 = dataUrl.split(',')[1];
+    var bin = atob(base64);
+    var len = bin.length;
+    var arr = new Uint8Array(len);
+    for (var i = 0; i < len; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  }
 
-  // Gera linhas agrupadas por quarto (uma linha por quarto, itens concatenados)
+  function colLetter(n) {
+    // 1 -> A, 2 -> B...
+    var s = '';
+    while (n > 0) {
+      var m = (n - 1) % 26;
+      s = String.fromCharCode(65 + m) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  }
+
+  async function exportXlsxWithSignatures() {
+    if (state.comandas.length === 0) { alert('Não há comandas para exportar.'); return; }
+    if (typeof JSZip === 'undefined') { alert('Biblioteca de exportação não carregou.'); return; }
+
+    var groups = groupByRoom();
+    var zip = new JSZip();
+
+    // Imagens
+    var drawingAnchors = [];
+    var mediaFiles = [];
+    var drawingId = 1;
+
+    // Vamos montar sheet1.xml
+    var sheetRows = [];
+    var rowHeightForSign = 80; // pontos ~ 106px
+
+    // Linha 1 = cabeçalho
+    var headers = ['Cliente', 'Quarto', 'Data', 'Produtos', 'Total de Itens', 'Assinatura'];
+    var headerCells = headers.map(function (h, i) {
+      var ref = colLetter(i + 1) + '1';
+      return '<c r="' + ref + '" t="inlineStr" s="1"><is><t>' + escXml(h) + '</t></is></c>';
+    }).join('');
+    sheetRows.push('<row r="1" ht="26" customHeight="1">' + headerCells + '</row>');
+
+    var drawingIdx = 0;
+    var imgRelList = [];
+
+    groups.forEach(function (g, idx) {
+      var r = idx + 2;
+
+      var itemsStr = g.items.map(function (it) { return it.qty + 'x ' + it.name; }).join(', ');
+      var totalItens = g.items.reduce(function (sum, it) { return sum + parseQty(it.qty); }, 0);
+
+      var cells = '';
+      cells += '<c r="A' + r + '" t="inlineStr" s="2"><is><t>' + escXml(g.clientName) + '</t></is></c>';
+      cells += '<c r="B' + r + '" t="inlineStr" s="2"><is><t>' + escXml(g.room) + '</t></is></c>';
+      cells += '<c r="C' + r + '" t="inlineStr" s="2"><is><t>' + escXml(formatDateBR(g.date)) + '</t></is></c>';
+      cells += '<c r="D' + r + '" t="inlineStr" s="2"><is><t>' + escXml(itemsStr) + '</t></is></c>';
+      cells += '<c r="E' + r + '" t="inlineStr" s="2"><is><t>' + escXml(formatQty(totalItens)) + '</t></is></c>';
+
+      // Célula F: imagem será ancorada aqui
+      // Se não houver assinatura, texto "Sem assinatura"
+      if (g.signatures.length === 0) {
+        cells += '<c r="F' + r + '" t="inlineStr" s="2"><is><t>Sem assinatura</t></is></c>';
+      } else {
+        // Marcamos a célula vazia (a imagem vem por cima)
+        cells += '<c r="F' + r + '" s="2"/>';
+      }
+
+      sheetRows.push('<row r="' + r + '" ht="' + rowHeightForSign + '" customHeight="1">' + cells + '</row>');
+
+      // Para cada assinatura no grupo, adicionamos uma imagem
+      g.signatures.forEach(function (sig, si) {
+        if (!sig.signature) return;
+        drawingIdx++;
+        var mediaName = 'image' + drawingIdx + '.png';
+        var bytes = dataUrlToUint8(sig.signature);
+        mediaFiles.push({ name: mediaName, bytes: bytes });
+
+        // Posição da imagem: coluna F (índice 5), linha r-1 (índice base 0)
+        // Se houver mais de uma assinatura no mesmo grupo, deslocamos horizontalmente
+        var col0 = 5; // F
+        var row0 = r - 1; // índice 0-based
+        var colOffsetPx = si * 140; // desloca para a direita se houver várias
+        var cx = 152400 + colOffsetPx * 9525; // 152400 = 16px em EMU (aproximado)
+        var cy = 38000;
+        var cx2 = 140 * 9525;
+        var cy2 = 70 * 9525;
+
+        drawingAnchors.push(
+          '<xdr:twoCellAnchor editAs="oneCell">' +
+            '<xdr:from>' +
+              '<xdr:col>' + col0 + '</xdr:col>' +
+              '<xdr:colOff>' + cx + '</xdr:colOff>' +
+              '<xdr:row>' + row0 + '</xdr:row>' +
+              '<xdr:rowOff>' + cy + '</xdr:rowOff>' +
+            '</xdr:from>' +
+            '<xdr:to>' +
+              '<xdr:col>' + col0 + '</xdr:col>' +
+              '<xdr:colOff>' + (cx + cx2) + '</xdr:colOff>' +
+              '<xdr:row>' + row0 + '</xdr:row>' +
+              '<xdr:rowOff>' + (cy + cy2) + '</xdr:rowOff>' +
+            '</xdr:to>' +
+            '<xdr:pic>' +
+              '<xdr:nvPicPr>' +
+                '<xdr:cNvPr id="' + (drawingIdx + 1) + '" name="Assinatura ' + drawingIdx + '"/>' +
+                '<xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr>' +
+              '</xdr:nvPicPr>' +
+              '<xdr:blipFill>' +
+                '<a:blip r:embed="rId' + drawingIdx + '"/>' +
+                '<a:stretch><a:fillRect/></a:stretch>' +
+              '</xdr:blipFill>' +
+              '<xdr:spPr>' +
+                '<a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx2 + '" cy="' + cy2 + '"/></a:xfrm>' +
+                '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' +
+              '</xdr:spPr>' +
+            '</xdr:pic>' +
+            '<xdr:clientData/>' +
+          '</xdr:twoCellAnchor>'
+        );
+
+        imgRelList.push({
+          id: 'rId' + drawingIdx,
+          target: '../media/' + mediaName
+        });
+      });
+    });
+
+    var lastRow = groups.length + 1;
+
+    // ---- sheet1.xml ----
+    var sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<dimension ref="A1:F' + lastRow + '"/>' +
+      '<sheetViews><sheetView workbookViewId="0"><selection activeCell="A1" sqref="A1"/></sheetView></sheetViews>' +
+      '<sheetFormatPr defaultRowHeight="18"/>' +
+      '<cols>' +
+        '<col min="1" max="1" width="24" customWidth="1"/>' +
+        '<col min="2" max="2" width="10" customWidth="1"/>' +
+        '<col min="3" max="3" width="14" customWidth="1"/>' +
+        '<col min="4" max="4" width="60" customWidth="1"/>' +
+        '<col min="5" max="5" width="14" customWidth="1"/>' +
+        '<col min="6" max="6" width="30" customWidth="1"/>' +
+      '</cols>' +
+      '<sheetData>' + sheetRows.join('') + '</sheetData>' +
+      (drawingAnchors.length > 0
+        ? '<drawing r:id="rId1"/>'
+        : '') +
+      '</worksheet>';
+
+    // ---- styles.xml ----
+    var stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<fonts count="2">' +
+        '<font><sz val="11"/><name val="Calibri"/></font>' +
+        '<font><b/><sz val="11"/><name val="Calibri"/></font>' +
+      '</fonts>' +
+      '<fills count="3">' +
+        '<fill><patternFill patternType="none"/></fill>' +
+        '<fill><patternFill patternType="gray125"/></fill>' +
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFE4E4E9"/><bgColor indexed="64"/></patternFill></fill>' +
+      '</fills>' +
+      '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="3">' +
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+        '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1">' +
+          '<alignment vertical="center" horizontal="center" wrapText="1"/>' +
+        '</xf>' +
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1">' +
+          '<alignment vertical="center" wrapText="1"/>' +
+        '</xf>' +
+      '</cellXfs>' +
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+      '</styleSheet>';
+
+    // ---- workbook.xml ----
+    var workbookXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheets><sheet name="Comandas" sheetId="1" r:id="rId1"/></sheets>' +
+      '</workbook>';
+
+    // ---- workbook rels ----
+    var wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+      '</Relationships>';
+
+    // ---- content types ----
+    var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Default Extension="png" ContentType="image/png"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      (drawingAnchors.length > 0
+        ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>'
+        : '') +
+      '</Types>';
+
+    // ---- root rels ----
+    var rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+      '</Relationships>';
+
+    zip.file('[Content_Types].xml', contentTypes);
+    zip.file('_rels/.rels', rootRels);
+    zip.file('xl/workbook.xml', workbookXml);
+    zip.file('xl/_rels/workbook.xml.rels', wbRels);
+    zip.file('xl/styles.xml', stylesXml);
+    zip.file('xl/worksheets/sheet1.xml', sheetXml);
+
+    // sheet rels (se tiver drawing)
+    if (drawingAnchors.length > 0) {
+      var sheetRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>' +
+        '</Relationships>';
+      zip.file('xl/worksheets/_rels/sheet1.xml.rels', sheetRels);
+
+      // drawing1.xml
+      var drawingXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" ' +
+        'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        drawingAnchors.join('') +
+        '</xdr:wsDr>';
+      zip.file('xl/drawings/drawing1.xml', drawingXml);
+
+      // drawing rels
+      var drawingRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        imgRelList.map(function (r) {
+          return '<Relationship Id="' + r.id + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="' + r.target + '"/>';
+        }).join('') +
+        '</Relationships>';
+      zip.file('xl/drawings/_rels/drawing1.xml.rels', drawingRels);
+
+      // media
+      mediaFiles.forEach(function (m) {
+        zip.file('xl/media/' + m.name, m.bytes);
+      });
+    }
+
+    // Gera o arquivo
+    var blob = await zip.generateAsync({
+      type: 'blob',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
+
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'comandas-hotel.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  $('#exportXlsxBtn').addEventListener('click', function () {
+    exportXlsxWithSignatures();
+  });
+
+  /* ---------- Exportar CSV ---------- */
   function buildGroupedRows() {
     var groups = groupByRoom();
     var rows = [];
     groups.forEach(function (g) {
-      var itemsStr = g.items.map(function (it) {
-        return it.qty + 'x ' + it.name;
-      }).join(', ');
-      var totalItens = g.items.reduce(function (sum, it) {
-        return sum + parseQty(it.qty);
-      }, 0);
+      var itemsStr = g.items.map(function (it) { return it.qty + 'x ' + it.name; }).join(', ');
+      var totalItens = g.items.reduce(function (sum, it) { return sum + parseQty(it.qty); }, 0);
       rows.push({
         Cliente: g.clientName,
         Quarto: g.room,
@@ -1237,10 +1426,7 @@
   }
 
   $('#exportCsvBtn').addEventListener('click', function () {
-    if (state.comandas.length === 0) {
-      alert('Não há comandas para exportar.');
-      return;
-    }
+    if (state.comandas.length === 0) { alert('Não há comandas para exportar.'); return; }
     var rows = buildGroupedRows();
     var headers = ['Cliente', 'Quarto', 'Data', 'Produtos', 'Total de Itens', 'Assinatura'];
     var csv = '\uFEFF' + headers.join(';') + '\n';
@@ -1260,109 +1446,6 @@
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-  });
-
-  $('#exportXlsxBtn').addEventListener('click', function () {
-    if (state.comandas.length === 0) {
-      alert('Não há comandas para exportar.');
-      return;
-    }
-    if (typeof XLSX === 'undefined') {
-      alert('Biblioteca de planilha não carregou. Use a exportação CSV.');
-      return;
-    }
-
-    var groups = groupByRoom();
-    var wb = XLSX.utils.book_new();
-
-    // ---- Aba 1: Resumo agrupado por quarto ----
-    var rows = buildGroupedRows();
-    var ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [
-      { wch: 24 },
-      { wch: 10 },
-      { wch: 12 },
-      { wch: 60 },
-      { wch: 14 },
-      { wch: 14 }
-    ];
-    XLSX.utils.book_append_sheet(wb, ws, 'Comandas');
-
-    // ---- Aba 2: Assinaturas (com imagens embutidas via SheetJS) ----
-    // O SheetJS community edition não suporta imagens nativamente em XLSX.
-    // Por isso, geramos um único HTML autônomo com TODOS os dados + assinaturas
-    // e fazemos o download de UM ÚNICO arquivo HTML que contém tudo.
-    // Também geramos o XLSX (sem imagens) como complemento.
-
-    // Monta HTML único com comandas agrupadas + assinaturas embutidas
-    var html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">' +
-      '<title>Comandas Hotel - Relatório Completo</title>' +
-      '<style>' +
-      'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding:24px;background:#f5f5f7;color:#18181b;}' +
-      'h1{font-size:20px;margin:0 0 4px;}' +
-      '.meta{color:#71717a;font-size:13px;margin-bottom:20px;}' +
-      '.group{background:#fff;border:1px solid #e4e4e9;border-radius:10px;padding:16px 18px;margin-bottom:14px;page-break-inside:avoid;}' +
-      '.group h2{font-size:16px;margin:0 0 4px;}' +
-      '.group .date{font-size:12px;color:#71717a;margin-bottom:10px;}' +
-      'table{width:100%;border-collapse:collapse;margin-top:8px;}' +
-      'th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e4e4e9;font-size:14px;}' +
-      'th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#71717a;font-weight:600;}' +
-      'td.qty{text-align:right;font-variant-numeric:tabular-nums;}' +
-      '.sig-box{margin-top:14px;padding-top:10px;border-top:1px dashed #e4e4e9;display:flex;gap:20px;flex-wrap:wrap;}' +
-      '.sig-item{display:flex;flex-direction:column;gap:4px;}' +
-      '.sig-item img{max-width:220px;max-height:80px;border:1px solid #e4e4e9;border-radius:6px;background:#fff;padding:4px;object-fit:contain;}' +
-      '.sig-item .sig-label{font-size:11px;color:#71717a;}' +
-      '.no-sig{font-size:13px;color:#71717a;font-style:italic;}' +
-      '@media print{body{background:#fff;padding:0;}.group{border:none;padding:8px 0;}}' +
-      '</style></head><body>';
-
-    html += '<h1>Relatório de Comandas</h1>';
-    html += '<div class="meta">Gerado em ' + esc(new Date().toLocaleString('pt-BR')) + ' · ' + groups.length + ' quarto(s)</div>';
-
-    groups.forEach(function (g) {
-      html += '<div class="group">';
-      html += '<h2>' + esc(g.clientName) + ' · Quarto ' + esc(g.room) + '</h2>';
-      html += '<div class="date">Data: ' + esc(formatDateBR(g.date)) + '</div>';
-
-      html += '<table><thead><tr><th>Produto</th><th style="text-align:right">Qtd</th></tr></thead><tbody>';
-      g.items.forEach(function (it) {
-        html += '<tr><td>' + esc(it.name) + '</td><td class="qty">' + esc(it.qty) + '</td></tr>';
-      });
-      html += '</tbody></table>';
-
-      if (g.signatures.length > 0) {
-        html += '<div class="sig-box">';
-        g.signatures.forEach(function (s) {
-          html += '<div class="sig-item">';
-          html += '<img src="' + s.signature + '" alt="Assinatura">';
-          html += '<span class="sig-label">' + esc(s.clientName) + ' · ' + esc(formatDateBR(s.date)) + '</span>';
-          html += '</div>';
-        });
-        html += '</div>';
-      } else {
-        html += '<div class="sig-box"><span class="no-sig">Sem assinatura registrada</span></div>';
-      }
-
-      html += '</div>';
-    });
-
-    html += '</body></html>';
-
-    // 1) Baixa o XLSX (dados tabulares)
-    XLSX.writeFile(wb, 'comandas-hotel.xlsx');
-
-    // 2) Baixa UM ÚNICO arquivo HTML com tudo: comandas agrupadas + assinaturas embutidas
-    setTimeout(function () {
-      var blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = 'comandas-hotel-completo.html';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 300);
   });
 
   /* ---------- Limpar tudo ---------- */

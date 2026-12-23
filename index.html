@@ -57,7 +57,6 @@
     gap:14px;
   }
 
-  /* ---------- Topo ---------- */
   .tagline{
     text-align:center;
     padding:4px 8px 2px;
@@ -96,7 +95,6 @@
     padding:16px 18px;
   }
 
-  /* ---------- Resumo ---------- */
   .totals{
     display:flex;
     justify-content:space-between;
@@ -121,7 +119,6 @@
   }
   .amount.muted{color:var(--muted);}
 
-  /* ---------- Formulário ---------- */
   .form-grid{
     display:grid;
     grid-template-columns:1fr 100px 140px;
@@ -146,7 +143,6 @@
   .form-grid select:focus{border-color:var(--text);}
   .form-grid .btn{height:42px;}
 
-  /* ---------- Itens da comanda ---------- */
   .items-list{
     list-style:none;
     margin:10px 0 0;
@@ -172,7 +168,6 @@
     color:var(--muted);
   }
 
-  /* ---------- Botões ---------- */
   button{font:inherit;cursor:pointer;}
 
   .btn{
@@ -201,6 +196,13 @@
   }
   .btn-outline:hover{border-color:var(--text);}
 
+  .btn-ok{
+    background:transparent;
+    color:var(--ok);
+    border:1px solid var(--border);
+  }
+  .btn-ok:hover{border-color:var(--ok);}
+
   .btn-icon{
     height:36px;
     width:36px;
@@ -227,7 +229,6 @@
   }
   .link:hover{color:var(--text);}
 
-  /* ---------- Cabeçalho de seção ---------- */
   .card-head{
     display:flex;
     align-items:center;
@@ -257,7 +258,6 @@
     text-align:center;
   }
 
-  /* ---------- Lista de comandas salvas ---------- */
   .comanda-card{
     border:1px solid var(--border);
     border-radius:8px;
@@ -266,16 +266,23 @@
     background:var(--bg);
   }
   .comanda-card:last-child{margin-bottom:0;}
+  .comanda-card.done{
+    opacity:.75;
+    border-style:dashed;
+  }
   .comanda-header{
     display:flex;
     justify-content:space-between;
     align-items:center;
     margin-bottom:6px;
+    gap:8px;
   }
   .comanda-actions{
     display:flex;
     align-items:center;
     gap:6px;
+    flex-wrap:wrap;
+    justify-content:flex-end;
   }
   .edit-fields{
     display:grid;
@@ -330,7 +337,6 @@
     padding:2px 6px;
   }
 
-  /* ---------- Modal de assinatura ---------- */
   .modal-backdrop{
     position:fixed;
     inset:0;
@@ -401,9 +407,7 @@
   .suggestion-fields textarea:focus{
     border-color:var(--text);
   }
-  .wa-suggestion{
-    border:0;
-  }
+  .wa-suggestion{border:0;}
 
   .empty{
     margin:10px 0 0;
@@ -446,28 +450,13 @@
     text-decoration:none;
     transition:transform .15s, opacity .15s;
   }
-  .social-logo:hover{
-    transform:translateY(-2px);
-    opacity:.88;
-  }
-  .social-logo svg{
-    width:24px;
-    height:24px;
-    display:block;
-  }
+  .social-logo:hover{transform:translateY(-2px);opacity:.88;}
+  .social-logo svg{width:24px;height:24px;display:block;}
   .github-logo{color:#181717;}
   @media (prefers-color-scheme: dark){.github-logo{color:#ffffff;}}
-  .support-email{
-    color:var(--muted);
-    font-size:13px;
-    text-decoration:none;
-  }
-  .support-email:hover{
-    color:var(--text);
-    text-decoration:underline;
-  }
+  .support-email{color:var(--muted);font-size:13px;text-decoration:none;}
+  .support-email:hover{color:var(--text);text-decoration:underline;}
 
-  /* ---------- Responsivo ---------- */
   @media (max-width:600px){
     .app{padding:16px 12px 70px;}
     .card{padding:14px;}
@@ -532,10 +521,18 @@
 
   <section class="card">
     <div class="card-head">
-      <h2>Comandas registradas <span class="count" id="comandaCount">0</span></h2>
+      <h2>Comandas abertas <span class="count" id="comandaCount">0</span></h2>
     </div>
     <div id="comandasList"></div>
-    <p class="empty" id="emptyComandas">Nenhuma comanda registrada.</p>
+    <p class="empty" id="emptyComandas">Nenhuma comanda aberta.</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Comandas concluídas (OK) <span class="count" id="doneCount">0</span></h2>
+    </div>
+    <div id="doneList"></div>
+    <p class="empty" id="emptyDone">Nenhuma comanda concluída.</p>
   </section>
 
   <div class="footer">
@@ -685,10 +682,11 @@
     return String(parseFloat(n.toFixed(2))).replace('.', ',');
   }
 
-  /* ---------- Agrupamento por quarto ---------- */
-  function groupByRoom() {
+  /* ---------- Agrupamento por quarto (somente comandas abertas) ---------- */
+  function groupByRoom(list) {
+    var source = list || state.comandas.filter(function (c) { return !c.done; });
     var map = {};
-    state.comandas.forEach(function (c) {
+    source.forEach(function (c) {
       var key = String(c.room).trim();
       if (!map[key]) {
         map[key] = {
@@ -755,59 +753,84 @@
     } catch (e) {}
   }
 
+  /* ---------- Resumo (apenas abertas) ---------- */
   function updateSummary() {
+    var abertas = state.comandas.filter(function (c) { return !c.done; });
     var totalItens = 0;
-    state.comandas.forEach(function (c) {
+    abertas.forEach(function (c) {
       c.items.forEach(function (it) {
         totalItens += parseQty(it.qty);
       });
     });
-    $('#totalComandas').textContent = state.comandas.length;
+    $('#totalComandas').textContent = abertas.length;
     $('#totalItens').textContent = formatQty(totalItens);
-    $('#comandaCount').textContent = state.comandas.length;
+    $('#comandaCount').textContent = abertas.length;
+    $('#doneCount').textContent = state.comandas.length - abertas.length;
+  }
+
+  function buildComandaHtml(c, isDone) {
+    var itemsHtml = c.items.map(function (it) {
+      return '<div class="item-row">' +
+        '<span class="item-name">' + esc(it.name) + '</span>' +
+        '<span class="item-qty">' + esc(it.qty) + '</span>' +
+        '</div>';
+    }).join('');
+
+    var sigHtml = c.signature
+      ? '<div class="comanda-sig">' +
+          '<span class="comanda-meta">Assinatura</span>' +
+          '<img src="' + c.signature + '" alt="Assinatura de ' + esc(c.clientName) + '">' +
+        '</div>'
+      : '';
+
+    var actions = '';
+    if (isDone) {
+      actions =
+        '<button type="button" class="btn btn-outline" data-reopen-comanda>Reabrir</button>' +
+        '<button type="button" class="btn-icon" data-remove-comanda aria-label="Remover comanda" title="Remover">✕</button>';
+    } else {
+      actions =
+        '<button type="button" class="btn btn-ok" data-done-comanda title="Marcar como concluída">OK</button>' +
+        '<button type="button" class="btn btn-outline" data-edit-comanda>Editar</button>' +
+        '<button type="button" class="btn-icon" data-remove-comanda aria-label="Remover comanda" title="Remover">✕</button>';
+    }
+
+    return '<div class="comanda-card' + (isDone ? ' done' : '') + '" data-id="' + c.id + '">' +
+      '<div class="comanda-header">' +
+        '<div>' +
+          '<div class="comanda-title">' + esc(c.clientName) + ' · Quarto ' + esc(c.room) + '</div>' +
+          '<div class="comanda-meta">Data: ' + esc(formatDateBR(c.date)) + (isDone ? ' · Concluída' : '') + '</div>' +
+        '</div>' +
+        '<div class="comanda-actions">' + actions + '</div>' +
+      '</div>' +
+      itemsHtml +
+      sigHtml +
+    '</div>';
   }
 
   function renderComandas() {
+    var abertas = state.comandas.filter(function (c) { return !c.done; });
+    var done = state.comandas.filter(function (c) { return c.done; });
+
     var list = $('#comandasList');
     var empty = $('#emptyComandas');
-
-    if (state.comandas.length === 0) {
+    if (abertas.length === 0) {
       list.innerHTML = '';
       empty.hidden = false;
-      return;
+    } else {
+      empty.hidden = true;
+      list.innerHTML = abertas.map(function (c) { return buildComandaHtml(c, false); }).join('');
     }
-    empty.hidden = true;
 
-    list.innerHTML = state.comandas.map(function (c) {
-      var itemsHtml = c.items.map(function (it) {
-        return '<div class="item-row">' +
-          '<span class="item-name">' + esc(it.name) + '</span>' +
-          '<span class="item-qty">' + esc(it.qty) + '</span>' +
-          '</div>';
-      }).join('');
-
-      var sigHtml = c.signature
-        ? '<div class="comanda-sig">' +
-            '<span class="comanda-meta">Assinatura</span>' +
-            '<img src="' + c.signature + '" alt="Assinatura de ' + esc(c.clientName) + '">' +
-          '</div>'
-        : '';
-
-      return '<div class="comanda-card" data-id="' + c.id + '">' +
-        '<div class="comanda-header">' +
-          '<div>' +
-            '<div class="comanda-title">' + esc(c.clientName) + ' · Quarto ' + esc(c.room) + '</div>' +
-            '<div class="comanda-meta">Data: ' + esc(formatDateBR(c.date)) + '</div>' +
-          '</div>' +
-          '<div class="comanda-actions">' +
-            '<button type="button" class="btn btn-outline" data-edit-comanda>Editar</button>' +
-            '<button type="button" class="btn-icon" data-remove-comanda aria-label="Remover comanda" title="Remover">✕</button>' +
-          '</div>' +
-        '</div>' +
-        itemsHtml +
-        sigHtml +
-      '</div>';
-    }).join('');
+    var doneList = $('#doneList');
+    var emptyDone = $('#emptyDone');
+    if (done.length === 0) {
+      doneList.innerHTML = '';
+      emptyDone.hidden = false;
+    } else {
+      emptyDone.hidden = true;
+      doneList.innerHTML = done.map(function (c) { return buildComandaHtml(c, true); }).join('');
+    }
   }
 
   function renderTempItems() {
@@ -925,6 +948,7 @@
     }
     var dataUrl = canvas.toDataURL('image/png');
     state.pendingComanda.signature = dataUrl;
+    state.pendingComanda.done = false;
     state.comandas.unshift(state.pendingComanda);
     save();
     render();
@@ -1101,6 +1125,7 @@
       date: date,
       items: state.tempItems.slice(),
       signature: null,
+      done: false,
       createdAt: new Date().toISOString()
     };
 
@@ -1114,27 +1139,58 @@
     openSigModal(comanda);
   });
 
-  /* ---------- Remover comanda ---------- */
-  $('#comandasList').addEventListener('click', function (e) {
+  /* ---------- Ações nas listas (abertas e concluídas) ---------- */
+  function handleListClick(e) {
+    var doneBtn = e.target.closest('[data-done-comanda]');
+    if (doneBtn) {
+      var card = doneBtn.closest('.comanda-card');
+      if (!card) return;
+      var id = card.dataset.id;
+      var comanda = state.comandas.find(function (c) { return c.id === id; });
+      if (!comanda) return;
+      comanda.done = true;
+      save();
+      render();
+      return;
+    }
+
+    var reopenBtn = e.target.closest('[data-reopen-comanda]');
+    if (reopenBtn) {
+      var card2 = reopenBtn.closest('.comanda-card');
+      if (!card2) return;
+      var id2 = card2.dataset.id;
+      var comanda2 = state.comandas.find(function (c) { return c.id === id2; });
+      if (!comanda2) return;
+      comanda2.done = false;
+      save();
+      render();
+      return;
+    }
+
     var editBtn = e.target.closest('[data-edit-comanda]');
     if (editBtn) {
       var editCard = editBtn.closest('.comanda-card');
       if (editCard) openEditModal(editCard.dataset.id);
       return;
     }
+
     var btn = e.target.closest('[data-remove-comanda]');
     if (!btn) return;
-    var card = btn.closest('.comanda-card');
-    if (!card) return;
-    var id = card.dataset.id;
+    var card3 = btn.closest('.comanda-card');
+    if (!card3) return;
+    var id3 = card3.dataset.id;
     if (!confirm('Remover esta comanda?')) return;
-    state.comandas = state.comandas.filter(function (c) { return c.id !== id; });
+    state.comandas = state.comandas.filter(function (c) { return c.id !== id3; });
     save();
     render();
-  });
+  }
+
+  $('#comandasList').addEventListener('click', handleListClick);
+  $('#doneList').addEventListener('click', handleListClick);
 
   /* =========================================================
      EXPORTAÇÃO XLSX COM IMAGENS DE ASSINATURA EMBUTIDAS
+     (inclui comandas abertas e concluídas, agrupadas por quarto)
      ========================================================= */
   function dataUrlToUint8(dataUrl) {
     var base64 = dataUrl.split(',')[1];
@@ -1146,7 +1202,6 @@
   }
 
   function colLetter(n) {
-    // 1 -> A, 2 -> B...
     var s = '';
     while (n > 0) {
       var m = (n - 1) % 26;
@@ -1160,32 +1215,27 @@
     if (state.comandas.length === 0) { alert('Não há comandas para exportar.'); return; }
     if (typeof JSZip === 'undefined') { alert('Biblioteca de exportação não carregou.'); return; }
 
-    var groups = groupByRoom();
+    var groups = groupByRoom(state.comandas);
     var zip = new JSZip();
 
-    // Imagens
     var drawingAnchors = [];
     var mediaFiles = [];
     var drawingId = 1;
 
-    // Vamos montar sheet1.xml
     var sheetRows = [];
-    var rowHeightForSign = 80; // pontos ~ 106px
+    var rowHeightForSign = 80;
 
-    // Linha 1 = cabeçalho
-    var headers = ['Cliente', 'Quarto', 'Data', 'Produtos', 'Total de Itens', 'Assinatura'];
+    var headers = ['Cliente', 'Quarto', 'Data', 'Produtos', 'Total de Itens', 'Status', 'Assinatura'];
     var headerCells = headers.map(function (h, i) {
       var ref = colLetter(i + 1) + '1';
       return '<c r="' + ref + '" t="inlineStr" s="1"><is><t>' + escXml(h) + '</t></is></c>';
     }).join('');
     sheetRows.push('<row r="1" ht="26" customHeight="1">' + headerCells + '</row>');
 
-    var drawingIdx = 0;
     var imgRelList = [];
 
     groups.forEach(function (g, idx) {
       var r = idx + 2;
-
       var itemsStr = g.items.map(function (it) { return it.qty + 'x ' + it.name; }).join(', ');
       var totalItens = g.items.reduce(function (sum, it) { return sum + parseQty(it.qty); }, 0);
 
@@ -1195,32 +1245,27 @@
       cells += '<c r="C' + r + '" t="inlineStr" s="2"><is><t>' + escXml(formatDateBR(g.date)) + '</t></is></c>';
       cells += '<c r="D' + r + '" t="inlineStr" s="2"><is><t>' + escXml(itemsStr) + '</t></is></c>';
       cells += '<c r="E' + r + '" t="inlineStr" s="2"><is><t>' + escXml(formatQty(totalItens)) + '</t></is></c>';
+      cells += '<c r="F' + r + '" t="inlineStr" s="2"><is><t>' + (g.done ? 'OK' : 'Aberta') + '</t></is></c>';
 
-      // Célula F: imagem será ancorada aqui
-      // Se não houver assinatura, texto "Sem assinatura"
       if (g.signatures.length === 0) {
-        cells += '<c r="F' + r + '" t="inlineStr" s="2"><is><t>Sem assinatura</t></is></c>';
+        cells += '<c r="G' + r + '" t="inlineStr" s="2"><is><t>Sem assinatura</t></is></c>';
       } else {
-        // Marcamos a célula vazia (a imagem vem por cima)
-        cells += '<c r="F' + r + '" s="2"/>';
+        cells += '<c r="G' + r + '" s="2"/>';
       }
 
       sheetRows.push('<row r="' + r + '" ht="' + rowHeightForSign + '" customHeight="1">' + cells + '</row>');
 
-      // Para cada assinatura no grupo, adicionamos uma imagem
       g.signatures.forEach(function (sig, si) {
         if (!sig.signature) return;
-        drawingIdx++;
-        var mediaName = 'image' + drawingIdx + '.png';
+        drawingId++;
+        var mediaName = 'image' + drawingId + '.png';
         var bytes = dataUrlToUint8(sig.signature);
         mediaFiles.push({ name: mediaName, bytes: bytes });
 
-        // Posição da imagem: coluna F (índice 5), linha r-1 (índice base 0)
-        // Se houver mais de uma assinatura no mesmo grupo, deslocamos horizontalmente
-        var col0 = 5; // F
-        var row0 = r - 1; // índice 0-based
-        var colOffsetPx = si * 140; // desloca para a direita se houver várias
-        var cx = 152400 + colOffsetPx * 9525; // 152400 = 16px em EMU (aproximado)
+        var col0 = 6; // G
+        var row0 = r - 1;
+        var colOffsetPx = si * 140;
+        var cx = 152400 + colOffsetPx * 9525;
         var cy = 38000;
         var cx2 = 140 * 9525;
         var cy2 = 70 * 9525;
@@ -1241,11 +1286,11 @@
             '</xdr:to>' +
             '<xdr:pic>' +
               '<xdr:nvPicPr>' +
-                '<xdr:cNvPr id="' + (drawingIdx + 1) + '" name="Assinatura ' + drawingIdx + '"/>' +
+                '<xdr:cNvPr id="' + (drawingId + 1) + '" name="Assinatura ' + drawingId + '"/>' +
                 '<xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr>' +
               '</xdr:nvPicPr>' +
               '<xdr:blipFill>' +
-                '<a:blip r:embed="rId' + drawingIdx + '"/>' +
+                '<a:blip r:embed="rId' + drawingId + '"/>' +
                 '<a:stretch><a:fillRect/></a:stretch>' +
               '</xdr:blipFill>' +
               '<xdr:spPr>' +
@@ -1257,20 +1302,16 @@
           '</xdr:twoCellAnchor>'
         );
 
-        imgRelList.push({
-          id: 'rId' + drawingIdx,
-          target: '../media/' + mediaName
-        });
+        imgRelList.push({ id: 'rId' + drawingId, target: '../media/' + mediaName });
       });
     });
 
     var lastRow = groups.length + 1;
 
-    // ---- sheet1.xml ----
     var sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-      '<dimension ref="A1:F' + lastRow + '"/>' +
+      '<dimension ref="A1:G' + lastRow + '"/>' +
       '<sheetViews><sheetView workbookViewId="0"><selection activeCell="A1" sqref="A1"/></sheetView></sheetViews>' +
       '<sheetFormatPr defaultRowHeight="18"/>' +
       '<cols>' +
@@ -1279,15 +1320,13 @@
         '<col min="3" max="3" width="14" customWidth="1"/>' +
         '<col min="4" max="4" width="60" customWidth="1"/>' +
         '<col min="5" max="5" width="14" customWidth="1"/>' +
-        '<col min="6" max="6" width="30" customWidth="1"/>' +
+        '<col min="6" max="6" width="12" customWidth="1"/>' +
+        '<col min="7" max="7" width="30" customWidth="1"/>' +
       '</cols>' +
       '<sheetData>' + sheetRows.join('') + '</sheetData>' +
-      (drawingAnchors.length > 0
-        ? '<drawing r:id="rId1"/>'
-        : '') +
+      (drawingAnchors.length > 0 ? '<drawing r:id="rId1"/>' : '') +
       '</worksheet>';
 
-    // ---- styles.xml ----
     var stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
       '<fonts count="2">' +
@@ -1313,21 +1352,18 @@
       '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
       '</styleSheet>';
 
-    // ---- workbook.xml ----
     var workbookXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
       '<sheets><sheet name="Comandas" sheetId="1" r:id="rId1"/></sheets>' +
       '</workbook>';
 
-    // ---- workbook rels ----
     var wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
       '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
       '</Relationships>';
 
-    // ---- content types ----
     var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
@@ -1341,7 +1377,6 @@
         : '') +
       '</Types>';
 
-    // ---- root rels ----
     var rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
@@ -1354,7 +1389,6 @@
     zip.file('xl/styles.xml', stylesXml);
     zip.file('xl/worksheets/sheet1.xml', sheetXml);
 
-    // sheet rels (se tiver drawing)
     if (drawingAnchors.length > 0) {
       var sheetRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
@@ -1362,7 +1396,6 @@
         '</Relationships>';
       zip.file('xl/worksheets/_rels/sheet1.xml.rels', sheetRels);
 
-      // drawing1.xml
       var drawingXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" ' +
         'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
@@ -1371,7 +1404,6 @@
         '</xdr:wsDr>';
       zip.file('xl/drawings/drawing1.xml', drawingXml);
 
-      // drawing rels
       var drawingRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
         imgRelList.map(function (r) {
@@ -1380,13 +1412,11 @@
         '</Relationships>';
       zip.file('xl/drawings/_rels/drawing1.xml.rels', drawingRels);
 
-      // media
       mediaFiles.forEach(function (m) {
         zip.file('xl/media/' + m.name, m.bytes);
       });
     }
 
-    // Gera o arquivo
     var blob = await zip.generateAsync({
       type: 'blob',
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -1408,7 +1438,7 @@
 
   /* ---------- Exportar CSV ---------- */
   function buildGroupedRows() {
-    var groups = groupByRoom();
+    var groups = groupByRoom(state.comandas);
     var rows = [];
     groups.forEach(function (g) {
       var itemsStr = g.items.map(function (it) { return it.qty + 'x ' + it.name; }).join(', ');
@@ -1419,6 +1449,7 @@
         Data: formatDateBR(g.date),
         Produtos: itemsStr,
         'Total de Itens': formatQty(totalItens),
+        Status: g.done ? 'OK' : 'Aberta',
         Assinatura: g.signatures.length > 0 ? 'Sim' : 'Não'
       });
     });
@@ -1428,7 +1459,7 @@
   $('#exportCsvBtn').addEventListener('click', function () {
     if (state.comandas.length === 0) { alert('Não há comandas para exportar.'); return; }
     var rows = buildGroupedRows();
-    var headers = ['Cliente', 'Quarto', 'Data', 'Produtos', 'Total de Itens', 'Assinatura'];
+    var headers = ['Cliente', 'Quarto', 'Data', 'Produtos', 'Total de Itens', 'Status', 'Assinatura'];
     var csv = '\uFEFF' + headers.join(';') + '\n';
     rows.forEach(function (r) {
       csv += headers.map(function (h) {

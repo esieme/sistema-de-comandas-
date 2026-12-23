@@ -690,6 +690,69 @@
     return parts[2] + '/' + parts[1] + '/' + parts[0];
   }
 
+  function parseQty(qty) {
+    return parseFloat(String(qty).replace(',', '.')) || 0;
+  }
+
+  /* ---------- Agrupamento por quarto ---------- */
+  // Agrupa as comandas por quarto, somando quantidades de itens iguais
+  function groupByRoom() {
+    var map = {}; // room -> { room, clientName, date, items: { name -> {name, qty} }, signatures: [] }
+    state.comandas.forEach(function (c) {
+      var key = String(c.room).trim();
+      if (!map[key]) {
+        map[key] = {
+          room: c.room,
+          clientName: c.clientName,
+          date: c.date,
+          items: {},
+          signatures: []
+        };
+      }
+      // Se o cliente mudou no mesmo quarto, mantém o primeiro nome (ou poderia concatenar)
+      // Aqui mantemos o primeiro nome registrado para o quarto
+      if (c.signature) {
+        map[key].signatures.push({ clientName: c.clientName, date: c.date, signature: c.signature });
+      }
+      c.items.forEach(function (it) {
+        var itemName = String(it.name).trim();
+        var itemKey = itemName.toLowerCase();
+        if (!map[key].items[itemKey]) {
+          map[key].items[itemKey] = { name: itemName, qty: 0 };
+        }
+        map[key].items[itemKey].qty += parseQty(it.qty);
+      });
+    });
+
+    // Converte para array ordenado por quarto
+    var groups = Object.keys(map).map(function (k) {
+      var g = map[k];
+      var itemsArr = Object.keys(g.items).map(function (ik) {
+        var it = g.items[ik];
+        return { name: it.name, qty: formatQty(it.qty) };
+      });
+      return {
+        room: g.room,
+        clientName: g.clientName,
+        date: g.date,
+        items: itemsArr,
+        signatures: g.signatures
+      };
+    });
+
+    groups.sort(function (a, b) {
+      return String(a.room).localeCompare(String(b.room), 'pt-BR', { numeric: true });
+    });
+
+    return groups;
+  }
+
+  function formatQty(n) {
+    // Remove casas decimais desnecessárias
+    if (Number.isInteger(n)) return String(n);
+    return String(parseFloat(n.toFixed(2))).replace('.', ',');
+  }
+
   /* ---------- Persistência ---------- */
   function save() {
     try {
@@ -713,11 +776,11 @@
     var totalItens = 0;
     state.comandas.forEach(function (c) {
       c.items.forEach(function (it) {
-        totalItens += parseFloat(String(it.qty).replace(',', '.')) || 0;
+        totalItens += parseQty(it.qty);
       });
     });
     $('#totalComandas').textContent = state.comandas.length;
-    $('#totalItens').textContent = totalItens;
+    $('#totalItens').textContent = formatQty(totalItens);
     $('#comandaCount').textContent = state.comandas.length;
   }
 
@@ -803,7 +866,6 @@
   var hasDrawn = false;
 
   function initCanvas() {
-    // Ajusta resolução do canvas para evitar pixelado em telas retina
     var rect = canvas.getBoundingClientRect();
     var dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(rect.width * dpr);
@@ -868,7 +930,6 @@
     state.pendingComanda = comandaObj;
     $('#sigClientInfo').textContent = comandaObj.clientName + ' · Quarto ' + comandaObj.room + ' · ' + formatDateBR(comandaObj.date);
     $('#sigModal').hidden = false;
-    // Aguarda o modal ficar visível para medir o canvas corretamente
     setTimeout(initCanvas, 40);
   }
 
@@ -1120,7 +1181,6 @@
       createdAt: new Date().toISOString()
     };
 
-    // Limpa o formulário enquanto o modal de assinatura abre
     state.tempItems = [];
     $('#clientName').value = '';
     $('#roomNumber').value = '';
@@ -1153,18 +1213,24 @@
 
   /* ---------- Exportações ---------- */
 
-  // Gera array de linhas para planilha/CSV
-  function buildRows() {
+  // Gera linhas agrupadas por quarto (uma linha por quarto, itens concatenados)
+  function buildGroupedRows() {
+    var groups = groupByRoom();
     var rows = [];
-    state.comandas.forEach(function (c) {
-      c.items.forEach(function (it) {
-        rows.push({
-          Cliente: c.clientName,
-          Quarto: c.room,
-          Data: formatDateBR(c.date),
-          Item: it.name,
-          Quantidade: it.qty
-        });
+    groups.forEach(function (g) {
+      var itemsStr = g.items.map(function (it) {
+        return it.qty + 'x ' + it.name;
+      }).join(', ');
+      var totalItens = g.items.reduce(function (sum, it) {
+        return sum + parseQty(it.qty);
+      }, 0);
+      rows.push({
+        Cliente: g.clientName,
+        Quarto: g.room,
+        Data: formatDateBR(g.date),
+        Produtos: itemsStr,
+        'Total de Itens': formatQty(totalItens),
+        Assinatura: g.signatures.length > 0 ? 'Sim' : 'Não'
       });
     });
     return rows;
@@ -1175,8 +1241,8 @@
       alert('Não há comandas para exportar.');
       return;
     }
-    var rows = buildRows();
-    var headers = ['Cliente', 'Quarto', 'Data', 'Item', 'Quantidade'];
+    var rows = buildGroupedRows();
+    var headers = ['Cliente', 'Quarto', 'Data', 'Produtos', 'Total de Itens', 'Assinatura'];
     var csv = '\uFEFF' + headers.join(';') + '\n';
     rows.forEach(function (r) {
       csv += headers.map(function (h) {
@@ -1206,66 +1272,92 @@
       return;
     }
 
-    var rows = buildRows();
-    var ws = XLSX.utils.json_to_sheet(rows);
-
-    // Ajusta largura das colunas
-    ws['!cols'] = [
-      { wch: 24 }, // Cliente
-      { wch: 10 }, // Quarto
-      { wch: 12 }, // Data
-      { wch: 28 }, // Item
-      { wch: 12 }  // Quantidade
-    ];
-
+    var groups = groupByRoom();
     var wb = XLSX.utils.book_new();
+
+    // ---- Aba 1: Resumo agrupado por quarto ----
+    var rows = buildGroupedRows();
+    var ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [
+      { wch: 24 },
+      { wch: 10 },
+      { wch: 12 },
+      { wch: 60 },
+      { wch: 14 },
+      { wch: 14 }
+    ];
     XLSX.utils.book_append_sheet(wb, ws, 'Comandas');
 
-    // Segunda aba com assinaturas (imagens em base64)
-    var sigRows = state.comandas.map(function (c) {
-      return {
-        Cliente: c.clientName,
-        Quarto: c.room,
-        Data: formatDateBR(c.date),
-        Assinatura: c.signature ? 'Imagem embutida no arquivo' : 'Sem assinatura'
-      };
-    });
-    var wsSig = XLSX.utils.json_to_sheet(sigRows);
-    wsSig['!cols'] = [{ wch: 24 }, { wch: 10 }, { wch: 12 }, { wch: 30 }];
-    XLSX.utils.book_append_sheet(wb, wsSig, 'Assinaturas');
+    // ---- Aba 2: Assinaturas (com imagens embutidas via SheetJS) ----
+    // O SheetJS community edition não suporta imagens nativamente em XLSX.
+    // Por isso, geramos um único HTML autônomo com TODOS os dados + assinaturas
+    // e fazemos o download de UM ÚNICO arquivo HTML que contém tudo.
+    // Também geramos o XLSX (sem imagens) como complemento.
 
-    // Nota: o SheetJS community não embute imagens diretamente via json_to_sheet.
-    // Para incluir as imagens, adicionamos uma coluna com dataURL e também
-    // disponibilizamos o download individual das assinaturas abaixo.
-    // Vamos incluir as imagens em uma terceira aba como hiperlinks/base64 textuais
-    // e também disparar o download de um pacote com as assinaturas em PNG.
+    // Monta HTML único com comandas agrupadas + assinaturas embutidas
+    var html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">' +
+      '<title>Comandas Hotel - Relatório Completo</title>' +
+      '<style>' +
+      'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding:24px;background:#f5f5f7;color:#18181b;}' +
+      'h1{font-size:20px;margin:0 0 4px;}' +
+      '.meta{color:#71717a;font-size:13px;margin-bottom:20px;}' +
+      '.group{background:#fff;border:1px solid #e4e4e9;border-radius:10px;padding:16px 18px;margin-bottom:14px;page-break-inside:avoid;}' +
+      '.group h2{font-size:16px;margin:0 0 4px;}' +
+      '.group .date{font-size:12px;color:#71717a;margin-bottom:10px;}' +
+      'table{width:100%;border-collapse:collapse;margin-top:8px;}' +
+      'th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e4e4e9;font-size:14px;}' +
+      'th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#71717a;font-weight:600;}' +
+      'td.qty{text-align:right;font-variant-numeric:tabular-nums;}' +
+      '.sig-box{margin-top:14px;padding-top:10px;border-top:1px dashed #e4e4e9;display:flex;gap:20px;flex-wrap:wrap;}' +
+      '.sig-item{display:flex;flex-direction:column;gap:4px;}' +
+      '.sig-item img{max-width:220px;max-height:80px;border:1px solid #e4e4e9;border-radius:6px;background:#fff;padding:4px;object-fit:contain;}' +
+      '.sig-item .sig-label{font-size:11px;color:#71717a;}' +
+      '.no-sig{font-size:13px;color:#71717a;font-style:italic;}' +
+      '@media print{body{background:#fff;padding:0;}.group{border:none;padding:8px 0;}}' +
+      '</style></head><body>';
 
-    // Para garantir que a recepção receba as assinaturas visíveis, vamos gerar
-    // também um arquivo HTML autônomo com as assinaturas embutidas e baixá-lo junto.
-    var sigHtml = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Assinaturas - Comandas Hotel</title>' +
-      '<style>body{font-family:sans-serif;padding:20px;} .box{border:1px solid #ccc;padding:12px;margin-bottom:12px;border-radius:8px;} img{max-width:260px;border:1px solid #ddd;padding:4px;background:#fff;}</style></head><body>';
-    sigHtml += '<h2>Assinaturas das Comandas</h2>';
-    state.comandas.forEach(function (c) {
-      sigHtml += '<div class="box"><strong>' + esc(c.clientName) + '</strong> · Quarto ' + esc(c.room) + ' · ' + esc(formatDateBR(c.date)) + '<br>';
-      if (c.signature) {
-        sigHtml += '<img src="' + c.signature + '" alt="Assinatura">';
+    html += '<h1>Relatório de Comandas</h1>';
+    html += '<div class="meta">Gerado em ' + esc(new Date().toLocaleString('pt-BR')) + ' · ' + groups.length + ' quarto(s)</div>';
+
+    groups.forEach(function (g) {
+      html += '<div class="group">';
+      html += '<h2>' + esc(g.clientName) + ' · Quarto ' + esc(g.room) + '</h2>';
+      html += '<div class="date">Data: ' + esc(formatDateBR(g.date)) + '</div>';
+
+      html += '<table><thead><tr><th>Produto</th><th style="text-align:right">Qtd</th></tr></thead><tbody>';
+      g.items.forEach(function (it) {
+        html += '<tr><td>' + esc(it.name) + '</td><td class="qty">' + esc(it.qty) + '</td></tr>';
+      });
+      html += '</tbody></table>';
+
+      if (g.signatures.length > 0) {
+        html += '<div class="sig-box">';
+        g.signatures.forEach(function (s) {
+          html += '<div class="sig-item">';
+          html += '<img src="' + s.signature + '" alt="Assinatura">';
+          html += '<span class="sig-label">' + esc(s.clientName) + ' · ' + esc(formatDateBR(s.date)) + '</span>';
+          html += '</div>';
+        });
+        html += '</div>';
       } else {
-        sigHtml += '<em>Sem assinatura</em>';
+        html += '<div class="sig-box"><span class="no-sig">Sem assinatura registrada</span></div>';
       }
-      sigHtml += '</div>';
-    });
-    sigHtml += '</body></html>';
 
-    // Download do XLSX
+      html += '</div>';
+    });
+
+    html += '</body></html>';
+
+    // 1) Baixa o XLSX (dados tabulares)
     XLSX.writeFile(wb, 'comandas-hotel.xlsx');
 
-    // Download do HTML com assinaturas (para compartilhar com a recepção)
+    // 2) Baixa UM ÚNICO arquivo HTML com tudo: comandas agrupadas + assinaturas embutidas
     setTimeout(function () {
-      var blob = new Blob([sigHtml], { type: 'text/html;charset=utf-8;' });
+      var blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
       var url = URL.createObjectURL(blob);
       var a = document.createElement('a');
       a.href = url;
-      a.download = 'assinaturas-comandas.html';
+      a.download = 'comandas-hotel-completo.html';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -1285,7 +1377,6 @@
 
   /* ---------- Início ---------- */
   load();
-  // Define data de hoje no campo de data
   $('#comandaDate').value = todayISO();
   render();
 
